@@ -101,6 +101,7 @@ function Register() {
           <input
             type="text"
             name="name"
+            autoComplete="name"
             value={formData.name}
             onChange={handleChange}
             placeholder={t("register.namePlaceholder")}
@@ -116,6 +117,7 @@ function Register() {
           <input
             type="email"
             name="email"
+            autoComplete="email"
             value={formData.email}
             onChange={handleChange}
             placeholder={t("login.emailPlaceholder")}
@@ -131,6 +133,7 @@ function Register() {
           <input
             type="tel"
             name="phone"
+            autoComplete="tel"
             value={formData.phone}
             onChange={handleChange}
             placeholder={t("register.phonePlaceholder")}
@@ -145,6 +148,7 @@ function Register() {
           <input
             type="password"
             name="password"
+            autoComplete="new-password"
             value={formData.password}
             onChange={handleChange}
             placeholder={t("login.passwordPlaceholder")}

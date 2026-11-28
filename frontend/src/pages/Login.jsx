@@ -88,6 +88,7 @@ function Login() {
           <input
             type="email"
             name="email"
+            autoComplete="username"
             value={formData.email}
             onChange={handleChange}
             placeholder={t("login.emailPlaceholder")}
@@ -112,6 +113,7 @@ function Login() {
           <input
             type="password"
             name="password"
+            autoComplete="current-password"
             value={formData.password}
             onChange={handleChange}
             placeholder={t("login.passwordPlaceholder")}
