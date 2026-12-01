@@ -7,6 +7,13 @@ const router = express.Router();
 const db = require("../config/db");
 const staffMiddleware = require("../middleware/staffMiddleware");
 const { notifyBooking } = require("../utils/telegram");
+const {
+    CLASH_SQL,
+    nowInCambodia,
+    nightRange,
+    addMinutes,
+    parsePackages
+} = require("../utils/stay");
 
 // Walk-in guests without an email get a placeholder address on this
 // reserved domain. Emails are never sent to it (see utils/email.js).
@@ -19,10 +26,6 @@ const PAYMENT_OPTIONS = {
 };
 
 const MAX_NIGHTS = 30;
-
-function todayInCambodia() {
-    return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Phnom_Penh" });
-}
 
 // "2026-11-18" + 2 -> "2026-11-20"
 function addDays(date, days) {
@@ -79,7 +82,9 @@ router.post("/", staffMiddleware, async (req, res) => {
     const email = String(req.body.guest_email || "").trim().toLowerCase();
     const roomId = Number(req.body.room_id);
     const guests = Number(req.body.guests);
+    const isShort = req.body.stay_type === "short";
     const nights = Number(req.body.nights);
+    const hours = Number(req.body.hours);
     const payment = PAYMENT_OPTIONS[req.body.payment];
     const checkInNow = req.body.check_in_now !== false;
 
@@ -99,15 +104,14 @@ router.post("/", staffMiddleware, async (req, res) => {
     if (!Number.isInteger(guests) || guests < 1) {
         return res.status(400).json({ success: false, message: "Please enter the number of guests." });
     }
-    if (!Number.isInteger(nights) || nights < 1 || nights > MAX_NIGHTS) {
+    if (!isShort && (!Number.isInteger(nights) || nights < 1 || nights > MAX_NIGHTS)) {
         return res.status(400).json({ success: false, message: `Nights must be between 1 and ${MAX_NIGHTS}.` });
     }
     if (!payment) {
         return res.status(400).json({ success: false, message: "Please choose a payment option." });
     }
 
-    const checkIn = todayInCambodia();
-    const checkOut = addDays(checkIn, nights);
+    const now = nowInCambodia();
 
     let conn;
 
@@ -117,7 +121,7 @@ router.post("/", staffMiddleware, async (req, res) => {
 
         // Lock the room so two staff cannot book it at the same moment
         const [rooms] = await conn.query(
-            "SELECT id, room_number, price, capacity, status FROM rooms WHERE id = ? FOR UPDATE",
+            "SELECT id, room_number, price, capacity, status, short_stay_packages FROM rooms WHERE id = ? FOR UPDATE",
             [roomId]
         );
         const room = rooms[0];
@@ -130,42 +134,60 @@ router.post("/", staffMiddleware, async (req, res) => {
             throw new WalkInError(400, `Room ${room.room_number} fits at most ${room.capacity} guest(s).`);
         }
 
-        // Someone is still in the room, or it is booked for these nights
+        // When the stay starts and ends, and what it costs
+        let range;
+        let total;
+
+        if (isShort) {
+            const pack = parsePackages(room.short_stay_packages).find((p) => p.hours === hours);
+            if (!pack) {
+                throw new WalkInError(400, `Room ${room.room_number} has no ${hours}-hour short stay.`);
+            }
+            // A walk-in short stay starts right now
+            range = { start: now.datetime, end: addMinutes(now.datetime, hours * 60) };
+            total = pack.price;
+        } else {
+            range = nightRange(now.date, addDays(now.date, nights));
+            // Arriving before the normal check-in time: the room is used from now
+            if (checkInNow && now.datetime < range.start) range.start = now.datetime;
+            total = Number(room.price) * nights;
+        }
+
+        const checkIn = range.start.slice(0, 10);
+        const checkOut = range.end.slice(0, 10);
+
+        // Someone is still in the room, or it is booked for this time
         const [clash] = await conn.query(
             `
-            SELECT id, DATE_FORMAT(check_in, '%e %b') AS check_in
+            SELECT id, DATE_FORMAT(start_at, '%e %b %H:%i') AS starts
             FROM bookings
             WHERE room_id = ?
-              AND (
-                    booking_status = 'checked_in'
-                    OR (
-                        booking_status IN ('pending', 'confirmed')
-                        AND check_in < ?
-                        AND check_out > ?
-                    )
-              )
+              AND (booking_status = 'checked_in' OR (${CLASH_SQL}))
             LIMIT 1
             `,
-            [roomId, checkOut, checkIn]
+            [roomId, range.end, range.start]
         );
 
         if (clash.length) {
             throw new WalkInError(
                 409,
-                `Room ${room.room_number} is not free for ${nights} night(s) — booking #${clash[0].id} starts ${clash[0].check_in}. Choose fewer nights or another room.`
+                `Room ${room.room_number} is not free for this stay — booking #${clash[0].id} (${clash[0].starts}) is in the way. Choose a shorter stay or another room.`
             );
         }
 
         const userId = await findOrCreateGuest(conn, { name, phone, email });
-        const total = Number(room.price) * nights;
 
         const [booking] = await conn.query(
             `
             INSERT INTO bookings
-                (user_id, room_id, check_in, check_out, guests, total_amount, booking_status, source)
-            VALUES (?, ?, ?, ?, ?, ?, ?, 'walk_in')
+                (user_id, room_id, check_in, check_out, start_at, end_at, stay_type,
+                 guests, total_amount, booking_status, source)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'walk_in')
             `,
-            [userId, roomId, checkIn, checkOut, guests, total, checkInNow ? "checked_in" : "confirmed"]
+            [
+                userId, roomId, checkIn, checkOut, range.start, range.end, isShort ? "short" : "night",
+                guests, total, checkInNow ? "checked_in" : "confirmed"
+            ]
         );
 
         await conn.query(

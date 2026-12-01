@@ -5,6 +5,7 @@ import {
   BedDouble,
   CalendarDays,
   Check,
+  Clock,
   Users,
 } from "lucide-react";
 import Navbar from "../components/Navbar";
@@ -14,6 +15,7 @@ import RoomReviews from "../components/RoomReviews";
 import Stars from "../components/Stars";
 import { getRoomPhotos } from "../utils/roomPhotos";
 import { useLanguage } from "../i18n/useLanguage";
+import { cambodiaToday, parsePackages } from "../utils/stay";
 
 function RoomDetails() {
   const { id } = useParams();
@@ -32,6 +34,14 @@ function RoomDetails() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [bookingLoading, setBookingLoading] = useState(false);
+
+  // Short stay (a few hours)
+  const [stayType, setStayType] = useState("night");
+  const [shortDate, setShortDate] = useState(cambodiaToday());
+  const [shortHours, setShortHours] = useState(null);
+  const [startTime, setStartTime] = useState("");
+  // Free start times, remembered per day so stale answers are ignored
+  const [slots, setSlots] = useState({ date: "", packages: [] });
 
   // ========================================
   // GET ROOM
@@ -60,6 +70,44 @@ function RoomDetails() {
 
     fetchRoom();
   }, [id, t]);
+
+  // ========================================
+  // SHORT STAY: FREE START TIMES FOR THE DAY
+  // ========================================
+
+  useEffect(() => {
+    if (stayType !== "short" || !shortDate) return;
+
+    let cancelled = false;
+
+    const loadSlots = async () => {
+      try {
+        const response = await fetch(
+          `${import.meta.env.VITE_API_URL}/api/rooms/${id}/short-stay?date=${shortDate}`
+        );
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.message);
+        if (!cancelled) setSlots({ date: shortDate, packages: data.data.packages });
+      } catch (err) {
+        if (!cancelled) {
+          setSlots({ date: shortDate, packages: [] });
+          setError(err.message);
+        }
+      }
+    };
+
+    loadSlots();
+    return () => {
+      cancelled = true;
+    };
+  }, [id, stayType, shortDate]);
+
+  const packages = parsePackages(room?.short_stay_packages);
+  const slotsLoading = slots.date !== shortDate;
+  const chosenHours = shortHours ?? packages[0]?.hours ?? null;
+  const chosenPackage = slots.packages.find((p) => p.hours === chosenHours);
+  const chosenSlot = chosenPackage?.slots.find((s) => s.time === startTime && s.available);
+  const freeSlots = chosenPackage?.slots.filter((s) => s.available) || [];
 
   // ========================================
   // CALCULATE NIGHTS
@@ -109,15 +157,24 @@ function RoomDetails() {
       return;
     }
 
-    // Validate dates
-    if (!checkIn || !checkOut) {
-      setError(t("room.errorDates"));
-      return;
-    }
+    const isShort = stayType === "short";
 
-    if (nights <= 0) {
-      setError(t("room.errorOrder"));
-      return;
+    // Validate dates / time
+    if (isShort) {
+      if (!chosenPackage || !chosenSlot) {
+        setError(t("stay.pickTime"));
+        return;
+      }
+    } else {
+      if (!checkIn || !checkOut) {
+        setError(t("room.errorDates"));
+        return;
+      }
+
+      if (nights <= 0) {
+        setError(t("room.errorOrder"));
+        return;
+      }
     }
 
     // Validate guests
@@ -141,13 +198,25 @@ function RoomDetails() {
             Authorization: `Bearer ${token}`,
           },
 
-          body: JSON.stringify({
-            room_id: room.id,
-            check_in: checkIn,
-            check_out: checkOut,
-            guests: Number(guests),
-            special_request: specialRequest,
-          }),
+          body: JSON.stringify(
+            isShort
+              ? {
+                  room_id: room.id,
+                  stay_type: "short",
+                  date: shortDate,
+                  start_time: chosenSlot.time,
+                  hours: chosenPackage.hours,
+                  guests: Number(guests),
+                  special_request: specialRequest,
+                }
+              : {
+                  room_id: room.id,
+                  check_in: checkIn,
+                  check_out: checkOut,
+                  guests: Number(guests),
+                  special_request: specialRequest,
+                }
+          ),
         }
       );
 
@@ -455,6 +524,124 @@ function RoomDetails() {
 
               <form onSubmit={handleBooking}>
 
+                {/* Nights / Short stay switch (only when the room offers short stays) */}
+
+                {packages.length > 0 && (
+                  <div className="mb-5 grid grid-cols-2 gap-1 rounded-2xl bg-cream p-1">
+                    {[
+                      { value: "night", label: t("stay.tabNights") },
+                      { value: "short", label: t("stay.tabShort") },
+                    ].map((tab) => (
+                      <button
+                        key={tab.value}
+                        type="button"
+                        onClick={() => {
+                          setStayType(tab.value);
+                          setError("");
+                        }}
+                        aria-pressed={stayType === tab.value}
+                        className={`rounded-xl py-2.5 text-sm font-semibold transition ${
+                          stayType === tab.value
+                            ? "bg-white text-ink shadow-sm"
+                            : "text-gray-500 hover:text-ink"
+                        }`}
+                      >
+                        {tab.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {stayType === "short" ? (
+                  <>
+                    {/* Day */}
+
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      {t("stay.day")}
+                    </label>
+
+                    <div className="relative mb-5">
+                      <CalendarDays
+                        size={18}
+                        className="absolute left-3.5 top-3.5 text-gold-600"
+                      />
+                      <input
+                        type="date"
+                        value={shortDate}
+                        min={cambodiaToday()}
+                        onChange={(e) => {
+                          setShortDate(e.target.value);
+                          setStartTime("");
+                        }}
+                        className="field pl-11"
+                        required
+                      />
+                    </div>
+
+                    {/* How long */}
+
+                    <p className="block text-sm font-medium text-gray-700 mb-2">
+                      {t("stay.howLong")}
+                    </p>
+
+                    <div className="mb-5 flex flex-wrap gap-2">
+                      {packages.map((p) => (
+                        <button
+                          key={p.hours}
+                          type="button"
+                          onClick={() => {
+                            setShortHours(p.hours);
+                            setStartTime("");
+                          }}
+                          aria-pressed={chosenHours === p.hours}
+                          className={`rounded-full px-4 py-2 text-sm font-semibold ring-1 transition ${
+                            chosenHours === p.hours
+                              ? "bg-gold-50 text-gold-700 ring-gold-500"
+                              : "bg-white text-gray-600 ring-gray-200 hover:ring-gold-300"
+                          }`}
+                        >
+                          {t("stay.package", { hours: p.hours, price: p.price.toFixed(2) })}
+                        </button>
+                      ))}
+                    </div>
+
+                    {/* Start time */}
+
+                    <p className="block text-sm font-medium text-gray-700 mb-2">
+                      {t("stay.startTime")}
+                    </p>
+
+                    <div className="mb-5">
+                      {slotsLoading ? (
+                        <p className="text-sm text-gray-500">{t("stay.loadingTimes")}</p>
+                      ) : freeSlots.length === 0 ? (
+                        <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
+                          {t("stay.noSlots")}
+                        </p>
+                      ) : (
+                        <div className="grid grid-cols-3 gap-2">
+                          {chosenPackage.slots.map((slot) => (
+                            <button
+                              key={slot.time}
+                              type="button"
+                              disabled={!slot.available}
+                              onClick={() => setStartTime(slot.time)}
+                              aria-pressed={startTime === slot.time}
+                              className={`rounded-xl py-2 text-sm font-semibold ring-1 transition disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-300 disabled:line-through disabled:ring-gray-100 ${
+                                startTime === slot.time
+                                  ? "bg-gold-600 text-white ring-gold-600"
+                                  : "bg-white text-gray-700 ring-gray-200 hover:ring-gold-400"
+                              }`}
+                            >
+                              {slot.time}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </>
+                ) : (
+                <>
                 {/* Check In */}
 
                 <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -511,6 +698,8 @@ function RoomDetails() {
                   />
 
                 </div>
+                </>
+                )}
 
 
                 {/* Guests */}
@@ -561,7 +750,32 @@ function RoomDetails() {
 
                 {/* Price */}
 
-                {nights > 0 && (
+                {stayType === "short" && chosenPackage && (
+                  <div className="bg-cream rounded-2xl p-4 mb-5">
+                    <div className="flex justify-between gap-3 text-gray-600 mb-2">
+                      <span className="flex items-center gap-1.5">
+                        <Clock size={15} className="text-gold-600" />
+                        {chosenSlot
+                          ? t("stay.summary", {
+                              hours: chosenPackage.hours,
+                              start: chosenSlot.time,
+                              end: chosenSlot.end,
+                            })
+                          : t("stay.hours", { count: chosenPackage.hours })}
+                      </span>
+                      <span>${chosenPackage.price.toFixed(2)}</span>
+                    </div>
+
+                    <div className="border-t border-gold-100 pt-3 mt-3 flex items-end justify-between font-semibold text-ink">
+                      <span>{t("common.total")}</span>
+                      <span className="font-display text-2xl">
+                        ${chosenPackage.price.toFixed(2)}
+                      </span>
+                    </div>
+                  </div>
+                )}
+
+                {stayType === "night" && nights > 0 && (
                   <div className="bg-cream rounded-2xl p-4 mb-5">
 
                     <div className="flex justify-between text-gray-600 mb-2">

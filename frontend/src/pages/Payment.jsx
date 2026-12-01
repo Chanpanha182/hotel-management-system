@@ -13,6 +13,7 @@ import {
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
 import { useLanguage } from "../i18n/useLanguage";
+import { isShortStay } from "../utils/stay";
 
 // Customers scan this QR (frontend/public/aba-qr.jpg) and pay directly;
 // staff then confirm the payment in Admin > Payments.
@@ -736,12 +737,20 @@ const Payment = () => {
 
                             <dl className="mt-5 space-y-3 text-sm">
                                 <div className="flex justify-between gap-4">
-                                    <dt className="text-gray-500">{t("common.checkIn")}</dt>
+                                    <dt className="text-gray-500">
+                                        {isShortStay(booking) ? t("stay.day") : t("common.checkIn")}
+                                    </dt>
                                     <dd className="font-semibold text-ink">{formatDate(booking.check_in)}</dd>
                                 </div>
                                 <div className="flex justify-between gap-4">
-                                    <dt className="text-gray-500">{t("common.checkOut")}</dt>
-                                    <dd className="font-semibold text-ink">{formatDate(booking.check_out)}</dd>
+                                    <dt className="text-gray-500">
+                                        {isShortStay(booking) ? t("stay.time") : t("common.checkOut")}
+                                    </dt>
+                                    <dd className="font-semibold text-ink">
+                                        {isShortStay(booking)
+                                            ? `${booking.start_time} – ${booking.end_time}`
+                                            : formatDate(booking.check_out)}
+                                    </dd>
                                 </div>
                                 <div className="flex justify-between gap-4">
                                     <dt className="text-gray-500">{t("common.guests")}</dt>

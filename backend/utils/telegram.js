@@ -67,6 +67,10 @@ async function notifyBooking(bookingId, event) {
                 DATE_FORMAT(bookings.check_in, '%e %b %Y') AS check_in,
                 DATE_FORMAT(bookings.check_out, '%e %b %Y') AS check_out,
                 DATEDIFF(bookings.check_out, bookings.check_in) AS nights,
+                bookings.stay_type,
+                DATE_FORMAT(bookings.start_at, '%H:%i') AS start_time,
+                DATE_FORMAT(bookings.end_at, '%H:%i') AS end_time,
+                ROUND(TIMESTAMPDIFF(MINUTE, bookings.start_at, bookings.end_at) / 60, 1) AS stay_hours,
                 bookings.guests,
                 bookings.total_amount,
                 bookings.booking_status,
@@ -96,7 +100,9 @@ async function notifyBooking(bookingId, event) {
             `Booking #${b.id}`,
             `Guest: ${b.guest_name}${b.guest_phone ? ` (${b.guest_phone})` : ""}`,
             `Room ${b.room_number} – ${b.room_name}`,
-            `${b.check_in} → ${b.check_out} (${b.nights} night${b.nights === 1 ? "" : "s"}, ${b.guests} guest${b.guests === 1 ? "" : "s"})`
+            b.stay_type === "short"
+                ? `⏱ Short stay ${b.check_in}, ${b.start_time} → ${b.end_time} (${Number(b.stay_hours)} hours, ${b.guests} guest${b.guests === 1 ? "" : "s"})`
+                : `${b.check_in} → ${b.check_out} (${b.nights} night${b.nights === 1 ? "" : "s"}, ${b.guests} guest${b.guests === 1 ? "" : "s"})`
         ];
 
         if (event === "new" || event.startsWith("cancelled")) {

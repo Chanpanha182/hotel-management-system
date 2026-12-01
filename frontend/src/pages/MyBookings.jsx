@@ -7,6 +7,7 @@ import {
   XCircle,
   Star,
   Moon,
+  Clock,
   CreditCard,
   RotateCcw,
 } from "lucide-react";
@@ -15,6 +16,7 @@ import Footer from "../components/Footer";
 import ReviewModal from "../components/ReviewModal";
 import Stars from "../components/Stars";
 import { useLanguage } from "../i18n/useLanguage";
+import { formatHours, isShortStay } from "../utils/stay";
 
 const FALLBACK_IMAGE =
   "https://images.unsplash.com/photo-1611892440504-42a792e24d32?auto=format&fit=crop&w=1000&q=80";
@@ -425,6 +427,7 @@ function MyBookings() {
               {visibleBookings.map((booking) => {
                 const payment = payments[booking.id];
                 const nights = nightsBetween(booking.check_in, booking.check_out);
+                const short = isShortStay(booking);
                 const canCancel = ["pending", "confirmed"].includes(booking.booking_status) &&
                   tabOf(booking) === "upcoming";
 
@@ -473,12 +476,14 @@ function MyBookings() {
                       {/* Stay details */}
                       <div className="mt-5 grid grid-cols-2 gap-4 rounded-2xl bg-cream p-4 sm:grid-cols-4">
                         <div>
-                          <p className="text-xs text-gray-500">{t("common.checkIn")}</p>
+                          <p className="text-xs text-gray-500">{short ? t("stay.day") : t("common.checkIn")}</p>
                           <p className="font-semibold text-ink">{formatDate(booking.check_in)}</p>
                         </div>
                         <div>
-                          <p className="text-xs text-gray-500">{t("common.checkOut")}</p>
-                          <p className="font-semibold text-ink">{formatDate(booking.check_out)}</p>
+                          <p className="text-xs text-gray-500">{short ? t("stay.time") : t("common.checkOut")}</p>
+                          <p className="font-semibold text-ink">
+                            {short ? `${booking.start_time} – ${booking.end_time}` : formatDate(booking.check_out)}
+                          </p>
                         </div>
                         <div>
                           <p className="text-xs text-gray-500">{t("common.guests")}</p>
@@ -488,10 +493,19 @@ function MyBookings() {
                           </p>
                         </div>
                         <div>
-                          <p className="text-xs text-gray-500">{t("confirm.nightsLabel")}</p>
+                          <p className="text-xs text-gray-500">{short ? t("stay.duration") : t("confirm.nightsLabel")}</p>
                           <p className="flex items-center gap-1.5 font-semibold text-ink">
-                            <Moon size={15} className="text-gold-600" />
-                            {nights === 1 ? t("room.night") : t("room.nights", { count: nights })}
+                            {short ? (
+                              <>
+                                <Clock size={15} className="text-gold-600" />
+                                {t("stay.hours", { count: formatHours(booking.stay_hours) })}
+                              </>
+                            ) : (
+                              <>
+                                <Moon size={15} className="text-gold-600" />
+                                {nights === 1 ? t("room.night") : t("room.nights", { count: nights })}
+                              </>
+                            )}
                           </p>
                         </div>
                       </div>

@@ -4,6 +4,7 @@ import {
   CalendarDays,
   Users,
   Moon,
+  Clock,
   CreditCard,
   ClipboardList,
   ArrowLeft,
@@ -14,6 +15,7 @@ import {
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
 import { useLanguage } from "../i18n/useLanguage";
+import { formatHours, isShortStay } from "../utils/stay";
 
 const FALLBACK_IMAGE =
   "https://images.unsplash.com/photo-1611892440504-42a792e24d32?auto=format&fit=crop&w=1200&q=80";
@@ -53,9 +55,18 @@ function BookingConfirmation() {
 
   const nights = Number(booking.nights) || 0;
 
+  const short = isShortStay(booking);
+
   const details = [
-    { icon: CalendarDays, label: t("common.checkIn"), value: formatDate(booking.check_in) },
-    { icon: CalendarDays, label: t("common.checkOut"), value: formatDate(booking.check_out) },
+    ...(short
+      ? [
+          { icon: CalendarDays, label: t("stay.day"), value: formatDate(booking.check_in) },
+          { icon: Clock, label: t("stay.time"), value: `${booking.start_time} – ${booking.end_time}` },
+        ]
+      : [
+          { icon: CalendarDays, label: t("common.checkIn"), value: formatDate(booking.check_in) },
+          { icon: CalendarDays, label: t("common.checkOut"), value: formatDate(booking.check_out) },
+        ]),
     {
       icon: Users,
       label: t("common.guests"),
@@ -64,11 +75,17 @@ function BookingConfirmation() {
           ? t("home.guestOption1")
           : t("home.guestOptionN", { count: booking.guests }),
     },
-    {
-      icon: Moon,
-      label: t("confirm.nightsLabel"),
-      value: nights === 1 ? t("room.night") : t("room.nights", { count: nights }),
-    },
+    short
+      ? {
+          icon: Clock,
+          label: t("stay.duration"),
+          value: t("stay.hours", { count: formatHours(booking.stay_hours) }),
+        }
+      : {
+          icon: Moon,
+          label: t("confirm.nightsLabel"),
+          value: nights === 1 ? t("room.night") : t("room.nights", { count: nights }),
+        },
   ];
 
   const steps = [

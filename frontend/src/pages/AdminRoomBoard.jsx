@@ -379,9 +379,11 @@ function RoomTile({ room, busy, onCheckIn, onCheckOut, onClean, onMaintenance, o
           <GuestLine
             guest={stay}
             text={
-              stay.check_out <= today
-                ? "Checks out today"
-                : `Until ${shortDate(stay.check_out)}`
+              stay.stay_type === "short"
+                ? `Short stay · until ${stay.end_time}${stay.check_out > today ? ` (${shortDate(stay.check_out)})` : ""}`
+                : stay.check_out <= today
+                  ? "Checks out today"
+                  : `Until ${shortDate(stay.check_out)}`
             }
             warn={stay.check_out < today}
           />
@@ -397,7 +399,9 @@ function RoomTile({ room, busy, onCheckIn, onCheckOut, onClean, onMaintenance, o
             text={
               arrival.check_in < today
                 ? `Was due ${shortDate(arrival.check_in)}`
-                : `Arriving today · ${arrival.guests} guest${arrival.guests > 1 ? "s" : ""}`
+                : arrival.stay_type === "short"
+                  ? `Short stay today ${arrival.start_time}–${arrival.end_time} · ${arrival.guests} guest${arrival.guests > 1 ? "s" : ""}`
+                  : `Arriving today · ${arrival.guests} guest${arrival.guests > 1 ? "s" : ""}`
             }
             warn={arrival.check_in < today}
           />
@@ -416,7 +420,9 @@ function RoomTile({ room, busy, onCheckIn, onCheckOut, onClean, onMaintenance, o
         {next && (
           <p className="flex items-center gap-1.5 text-xs text-gray-500">
             <CalendarDays size={13} />
-            Next booking: {shortDate(next.check_in)} – {shortDate(next.check_out)}
+            {next.stay_type === "short"
+              ? `Next: short stay ${shortDate(next.check_in)}, ${next.start_time}–${next.end_time}`
+              : `Next booking: ${shortDate(next.check_in)} – ${shortDate(next.check_out)}`}
           </p>
         )}
       </div>
@@ -540,7 +546,9 @@ function WalkInModal({ rooms, initialRoomId, today, request, onClose, onDone }) 
     guest_phone: "",
     guest_email: "",
     guests: 1,
+    stay_type: "night",
     nights: 1,
+    hours: "",
     payment: "cash",
     check_in_now: true,
   });
@@ -549,7 +557,12 @@ function WalkInModal({ rooms, initialRoomId, today, request, onClose, onDone }) 
 
   const room = freeRooms.find((r) => String(r.id) === form.room_id);
   const nights = Math.max(1, Number(form.nights) || 1);
-  const total = room ? Number(room.price) * nights : 0;
+
+  // Short stay: the room's packages, starting right now
+  const packages = room?.short_stay_packages || [];
+  const isShort = form.stay_type === "short" && packages.length > 0;
+  const chosenPackage = packages.find((p) => String(p.hours) === String(form.hours)) || packages[0];
+  const total = !room ? 0 : isShort ? chosenPackage.price : Number(room.price) * nights;
 
   const update = (field) => (event) => {
     const value = event.target.type === "checkbox" ? event.target.checked : event.target.value;
@@ -575,7 +588,11 @@ function WalkInModal({ rooms, initialRoomId, today, request, onClose, onDone }) 
           ...form,
           room_id: Number(form.room_id),
           guests: Number(form.guests),
+          stay_type: isShort ? "short" : "night",
           nights: Number(form.nights),
+          hours: isShort ? chosenPackage.hours : undefined,
+          // A walk-in short stay always starts now
+          check_in_now: isShort ? true : form.check_in_now,
         }),
       });
       onDone(result.message);
@@ -625,6 +642,31 @@ function WalkInModal({ rooms, initialRoomId, today, request, onClose, onDone }) 
           </p>
         ) : (
           <div className="space-y-4">
+            <div className="grid grid-cols-2 gap-1 rounded-xl bg-gray-100 p-1" role="group" aria-label="Type of stay">
+              {[
+                { value: "night", label: "Nights" },
+                { value: "short", label: "Short stay" },
+              ].map((option) => {
+                const active = (option.value === "short") === isShort;
+                const unavailable = option.value === "short" && packages.length === 0;
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    disabled={unavailable}
+                    title={unavailable ? "This room has no short-stay packages (set them in Rooms)" : undefined}
+                    onClick={() => setForm((current) => ({ ...current, stay_type: option.value }))}
+                    aria-pressed={active}
+                    className={`rounded-lg py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 ${
+                      active ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-900"
+                    }`}
+                  >
+                    {option.label}
+                  </button>
+                );
+              })}
+            </div>
+
             <label className="block text-sm font-medium text-gray-700">
               Room
               <select value={form.room_id} onChange={update("room_id")} className={inputClass} required>
@@ -689,18 +731,31 @@ function WalkInModal({ rooms, initialRoomId, today, request, onClose, onDone }) 
                 />
               </label>
 
-              <label className="block text-sm font-medium text-gray-700">
-                Nights
-                <input
-                  type="number"
-                  min={1}
-                  max={30}
-                  value={form.nights}
-                  onChange={update("nights")}
-                  className={inputClass}
-                  required
-                />
-              </label>
+              {isShort ? (
+                <label className="block text-sm font-medium text-gray-700">
+                  How long
+                  <select value={chosenPackage.hours} onChange={update("hours")} className={inputClass}>
+                    {packages.map((p) => (
+                      <option key={p.hours} value={p.hours}>
+                        {p.hours} hours · ${Number(p.price).toFixed(2)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : (
+                <label className="block text-sm font-medium text-gray-700">
+                  Nights
+                  <input
+                    type="number"
+                    min={1}
+                    max={30}
+                    value={form.nights}
+                    onChange={update("nights")}
+                    className={inputClass}
+                    required
+                  />
+                </label>
+              )}
             </div>
 
             <fieldset>
@@ -729,6 +784,7 @@ function WalkInModal({ rooms, initialRoomId, today, request, onClose, onDone }) 
               </div>
             </fieldset>
 
+            {!isShort && (
             <label className="flex items-center gap-3 text-sm text-gray-700">
               <input
                 type="checkbox"
@@ -738,17 +794,25 @@ function WalkInModal({ rooms, initialRoomId, today, request, onClose, onDone }) 
               />
               Check the guest in now
             </label>
+            )}
 
             {room && (
               <div className="rounded-2xl bg-gray-50 p-4 text-sm text-gray-700">
-                <div className="flex justify-between">
-                  <span>
-                    {shortDate(today)} → {today && shortDate(addDays(today, nights))}
-                  </span>
-                  <span>
-                    ${Number(room.price).toFixed(2)} × {nights} night{nights > 1 ? "s" : ""}
-                  </span>
-                </div>
+                {isShort ? (
+                  <div className="flex justify-between">
+                    <span>Short stay · starts now</span>
+                    <span>{chosenPackage.hours} hours</span>
+                  </div>
+                ) : (
+                  <div className="flex justify-between">
+                    <span>
+                      {shortDate(today)} → {today && shortDate(addDays(today, nights))}
+                    </span>
+                    <span>
+                      ${Number(room.price).toFixed(2)} × {nights} night{nights > 1 ? "s" : ""}
+                    </span>
+                  </div>
+                )}
                 <div className="mt-2 flex justify-between text-base font-bold text-gray-900">
                   <span>Total</span>
                   <span>${total.toFixed(2)}</span>

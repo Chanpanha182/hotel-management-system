@@ -23,6 +23,7 @@ import {
 
 import AdminSidebar from "../components/AdminSidebar";
 import { isStaff } from "../utils/auth";
+import { formatHours, isShortStay } from "../utils/stay";
 
 const API_URL = import.meta.env.VITE_API_URL + "/api/admin/bookings";
 
@@ -772,15 +773,33 @@ function AdminBookings() {
                             </td>
 
                             <td className="whitespace-nowrap px-4 py-4 lg:px-6">
-                              <p className="text-sm text-gray-900">
-                                {formatDate(booking.check_in)}
-                                <span className="mx-1.5 text-gray-300">→</span>
-                                {formatDate(booking.check_out)}
-                              </p>
-                              {nights && (
-                                <p className="mt-0.5 text-xs text-gray-500">
-                                  {nights} night{nights === 1 ? "" : "s"}
-                                </p>
+                              {isShortStay(booking) ? (
+                                <>
+                                  <p className="text-sm text-gray-900">
+                                    {formatDate(booking.check_in)} · {booking.start_time}
+                                    <span className="mx-1.5 text-gray-300">→</span>
+                                    {booking.end_time}
+                                  </p>
+                                  <p className="mt-0.5 text-xs font-medium text-sky-700">
+                                    Short stay · {formatHours(booking.stay_hours)} hours
+                                  </p>
+                                </>
+                              ) : (
+                                <>
+                                  <p className="text-sm text-gray-900">
+                                    {formatDate(booking.check_in)}
+                                    <span className="mx-1.5 text-gray-300">→</span>
+                                    {formatDate(booking.check_out)}
+                                  </p>
+                                  {nights && (
+                                    <p className="mt-0.5 text-xs text-gray-500">
+                                      {nights} night{nights === 1 ? "" : "s"}
+                                    </p>
+                                  )}
+                                </>
+                              )}
+                              {booking.source === "walk_in" && (
+                                <p className="mt-0.5 text-xs text-gray-500">Walk-in</p>
                               )}
                             </td>
 
@@ -874,16 +893,22 @@ function AdminBookings() {
 
                         <div className="mt-4 grid grid-cols-2 gap-3 border-t border-gray-100 pt-4">
                           <div>
-                            <p className="text-xs text-gray-500">Check-in</p>
+                            <p className="text-xs text-gray-500">
+                              {isShortStay(booking) ? "Short stay" : "Check-in"}
+                            </p>
                             <p className="mt-1 text-sm font-medium text-gray-900">
                               {formatDate(booking.check_in)}
                             </p>
                           </div>
 
                           <div>
-                            <p className="text-xs text-gray-500">Check-out</p>
+                            <p className="text-xs text-gray-500">
+                              {isShortStay(booking) ? "Time" : "Check-out"}
+                            </p>
                             <p className="mt-1 text-sm font-medium text-gray-900">
-                              {formatDate(booking.check_out)}
+                              {isShortStay(booking)
+                                ? `${booking.start_time} – ${booking.end_time} (${formatHours(booking.stay_hours)}h)`
+                                : formatDate(booking.check_out)}
                             </p>
                           </div>
 

@@ -4,11 +4,7 @@ const router = express.Router();
 
 const db = require("../config/db");
 const staffMiddleware = require("../middleware/staffMiddleware");
-
-// Today's date in Cambodia (the server runs in UTC), as YYYY-MM-DD
-function todayInCambodia() {
-    return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Phnom_Penh" });
-}
+const { STAY_COLUMNS, parsePackages, nowInCambodia } = require("../utils/stay");
 
 // Work out what colour a room shows on the board.
 // Order matters: maintenance > occupied > cleaning > arriving > available.
@@ -25,10 +21,11 @@ function boardStatus(room, stay, arrival) {
 // Every room with its live status, current guest and next arrival.
 router.get("/", staffMiddleware, (req, res) => {
 
-    const today = todayInCambodia();
+    const now = nowInCambodia();
+    const today = now.date;
 
     const roomsSql = `
-        SELECT id, room_number, room_name, room_type, price, capacity, status, housekeeping
+        SELECT id, room_number, room_name, room_type, price, short_stay_packages, capacity, status, housekeeping
         FROM rooms
         ORDER BY LENGTH(room_number), room_number
     `;
@@ -41,6 +38,7 @@ router.get("/", staffMiddleware, (req, res) => {
             bookings.booking_status,
             DATE_FORMAT(bookings.check_in, '%Y-%m-%d') AS check_in,
             DATE_FORMAT(bookings.check_out, '%Y-%m-%d') AS check_out,
+            ${STAY_COLUMNS},
             bookings.guests,
             bookings.source,
             users.name AS guest_name,
@@ -50,9 +48,9 @@ router.get("/", staffMiddleware, (req, res) => {
         WHERE bookings.booking_status = 'checked_in'
            OR (
                 bookings.booking_status IN ('pending', 'confirmed')
-                AND bookings.check_out > ?
+                AND bookings.end_at > ?
            )
-        ORDER BY bookings.check_in ASC
+        ORDER BY bookings.start_at ASC
     `;
 
     db.query(roomsSql, (err, rooms) => {
@@ -62,7 +60,7 @@ router.get("/", staffMiddleware, (req, res) => {
             return res.status(500).json({ success: false, message: "Failed to load rooms." });
         }
 
-        db.query(bookingsSql, [today], (err, bookings) => {
+        db.query(bookingsSql, [now.datetime], (err, bookings) => {
 
             if (err) {
                 console.error(err);
@@ -79,12 +77,14 @@ router.get("/", staffMiddleware, (req, res) => {
                     (b) => b.booking_status !== "checked_in" && b.check_in <= today
                 ) || null;
 
+                // The booking after that (bookings are sorted by start time)
                 const next = roomBookings.find(
-                    (b) => b.booking_status !== "checked_in" && b.check_in > today
+                    (b) => b.booking_status !== "checked_in" && b !== arrival
                 ) || null;
 
                 return {
                     ...room,
+                    short_stay_packages: parsePackages(room.short_stay_packages),
                     board_status: boardStatus(room, stay, arrival),
                     stay,
                     arrival,

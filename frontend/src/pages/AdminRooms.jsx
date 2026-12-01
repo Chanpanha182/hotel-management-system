@@ -19,6 +19,7 @@ import {
 
 import AdminSidebar from "../components/AdminSidebar";
 import { parseGallery } from "../utils/roomPhotos";
+import { parsePackages } from "../utils/stay";
 
 const API_URL = import.meta.env.VITE_API_URL + "/api/admin/rooms";
 
@@ -55,6 +56,8 @@ const EMPTY_FORM = {
   facilities: "",
   image: "",
   gallery: [],
+  // Short stays, e.g. [{ hours: "3", price: "10" }]; empty = nights only
+  short_stay_packages: [],
   status: "available",
 };
 
@@ -230,6 +233,63 @@ function Field({ id, label, hint, className = "", children }) {
       </label>
       {children}
       {hint && <p className="mt-1 text-xs text-gray-400">{hint}</p>}
+    </div>
+  );
+}
+
+function PackagesEditor({ packages, onChange }) {
+  const update = (index, field, value) =>
+    onChange(packages.map((p, i) => (i === index ? { ...p, [field]: value } : p)));
+
+  return (
+    <div className="space-y-2">
+      {packages.map((p, index) => (
+        <div key={index} className="flex items-center gap-2">
+          <input
+            id={index === 0 ? "short_stay" : undefined}
+            type="number"
+            min="1"
+            max="12"
+            step="1"
+            value={p.hours}
+            onChange={(e) => update(index, "hours", e.target.value)}
+            placeholder="Hours"
+            aria-label={`Package ${index + 1} hours`}
+            className={`${INPUT_CLASS} w-28`}
+          />
+          <span className="text-sm text-gray-500">hours ·</span>
+          <span className="text-sm text-gray-500">$</span>
+          <input
+            type="number"
+            min="0"
+            step="0.5"
+            value={p.price}
+            onChange={(e) => update(index, "price", e.target.value)}
+            placeholder="Price"
+            aria-label={`Package ${index + 1} price`}
+            className={`${INPUT_CLASS} w-28`}
+          />
+          <button
+            type="button"
+            onClick={() => onChange(packages.filter((_, i) => i !== index))}
+            className="rounded-lg p-2 text-gray-400 transition hover:bg-red-50 hover:text-red-600"
+            aria-label={`Remove package ${index + 1}`}
+          >
+            <X size={16} />
+          </button>
+        </div>
+      ))}
+
+      {packages.length < 6 && (
+        <button
+          type="button"
+          onClick={() => onChange([...packages, { hours: "", price: "" }])}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-gray-300 px-3 py-2 text-sm font-semibold text-gray-600 transition hover:border-gray-400 hover:text-gray-900"
+        >
+          <Plus size={15} />
+          Add package
+        </button>
+      )}
     </div>
   );
 }
@@ -500,6 +560,10 @@ function AdminRooms() {
       facilities: room.facilities ?? "",
       image: room.image ?? "",
       gallery: parseGallery(room.gallery),
+      short_stay_packages: parsePackages(room.short_stay_packages).map((p) => ({
+        hours: String(p.hours),
+        price: String(p.price),
+      })),
       status: room.status || "available",
     });
 
@@ -543,8 +607,29 @@ function AdminRooms() {
       return;
     }
 
+    // Short-stay packages: whole hours 1–12, each length only once
+    const packages = form.short_stay_packages
+      .filter((p) => String(p.hours).trim() !== "" || String(p.price).trim() !== "")
+      .map((p) => ({ hours: Number(p.hours), price: Number(p.price) }));
+
+    if (packages.some((p) => !Number.isInteger(p.hours) || p.hours < 1 || p.hours > 12)) {
+      setFormError("Short-stay hours must be a whole number from 1 to 12.");
+      return;
+    }
+
+    if (packages.some((p) => !Number.isFinite(p.price) || p.price < 0)) {
+      setFormError("Please enter a valid price for each short-stay package.");
+      return;
+    }
+
+    if (new Set(packages.map((p) => p.hours)).size !== packages.length) {
+      setFormError("Each short-stay length can only be listed once.");
+      return;
+    }
+
     const payload = {
       ...form,
+      short_stay_packages: packages,
       room_number: roomNumber,
       room_name: form.room_name.trim(),
       bed_type: form.bed_type.trim(),
@@ -902,6 +987,20 @@ function AdminRooms() {
                     onChange={handleChange}
                     placeholder="e.g. 35 m²"
                     className={INPUT_CLASS}
+                  />
+                </Field>
+
+                <Field
+                  id="short_stay"
+                  label="Short-stay packages"
+                  hint="Prices for a few hours (e.g. 3 hours · $10). Leave empty if this room is for overnight stays only."
+                  className="md:col-span-2"
+                >
+                  <PackagesEditor
+                    packages={form.short_stay_packages}
+                    onChange={(short_stay_packages) =>
+                      setForm((current) => ({ ...current, short_stay_packages }))
+                    }
                   />
                 </Field>
 

@@ -1,4 +1,5 @@
 const db = require("../config/db");
+const { STAY_COLUMNS } = require("./stay");
 
 // Emails go through Brevo's HTTP API because Render's free plan
 // blocks SMTP ports, so Gmail/nodemailer cannot be used directly.
@@ -70,11 +71,21 @@ function formatDate(value) {
 function bookingEmailHtml(booking, { heading, intro, badge, badgeColor }) {
     const frontendUrl = process.env.FRONTEND_URL || "";
 
+    const stayRows =
+        booking.stay_type === "short"
+            ? [
+                  ["Short stay", formatDate(booking.check_in)],
+                  ["Time", `${booking.start_time} – ${booking.end_time} (${Number(booking.stay_hours)} hours)`]
+              ]
+            : [
+                  ["Check-in", formatDate(booking.check_in)],
+                  ["Check-out", formatDate(booking.check_out)]
+              ];
+
     const rows = [
         ["Booking number", `#${booking.id}`],
         ["Room", `${booking.room_name} (Room ${booking.room_number})`],
-        ["Check-in", formatDate(booking.check_in)],
-        ["Check-out", formatDate(booking.check_out)],
+        ...stayRows,
         ["Guests", booking.guests],
         ["Total", `$${Number(booking.total_amount).toFixed(2)}`]
     ];
@@ -151,6 +162,7 @@ async function sendBookingEmail(bookingId, kind) {
                 bookings.id,
                 bookings.check_in,
                 bookings.check_out,
+                ${STAY_COLUMNS},
                 bookings.guests,
                 bookings.total_amount,
                 users.name AS customer_name,

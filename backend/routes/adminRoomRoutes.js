@@ -19,6 +19,7 @@ function normalizeGallery(gallery) {
 const crypto = require("crypto");
 const db = require("../config/db");
 const adminMiddleware = require("../middleware/adminMiddleware");
+const { normalizePackages } = require("../utils/stay");
 
 
 // PHOTO UPLOAD SIGNATURE
@@ -110,6 +111,7 @@ router.post("/", adminMiddleware, (req, res) => {
         facilities,
         image,
         gallery,
+        short_stay_packages,
         status
     } = req.body;
 
@@ -140,9 +142,10 @@ router.post("/", adminMiddleware, (req, res) => {
             facilities,
             image,
             gallery,
+            short_stay_packages,
             status
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `;
 
     db.query(
@@ -159,6 +162,7 @@ router.post("/", adminMiddleware, (req, res) => {
             facilities || null,
             image || null,
             normalizeGallery(gallery),
+            normalizePackages(short_stay_packages),
             status || "available"
         ],
         (err, result) => {
@@ -201,8 +205,12 @@ router.put("/:id", adminMiddleware, (req, res) => {
         facilities,
         image,
         gallery,
+        short_stay_packages,
         status
     } = req.body;
+
+    // Only change the packages when the form sent them
+    const hasPackages = short_stay_packages !== undefined;
 
     const sql = `
         UPDATE rooms
@@ -218,6 +226,7 @@ router.put("/:id", adminMiddleware, (req, res) => {
             facilities = ?,
             image = ?,
             gallery = ?,
+            short_stay_packages = IF(?, ?, short_stay_packages),
             status = ?
         WHERE id = ?
     `;
@@ -236,8 +245,9 @@ router.put("/:id", adminMiddleware, (req, res) => {
             facilities || null,
             image || null,
             normalizeGallery(gallery),
-            status
-        ,
+            hasPackages,
+            hasPackages ? normalizePackages(short_stay_packages) : null,
+            status,
             id
         ],
         (err, result) => {

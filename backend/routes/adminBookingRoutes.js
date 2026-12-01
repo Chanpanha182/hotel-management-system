@@ -5,6 +5,7 @@ const router = express.Router();
 const db = require("../config/db");
 const staffMiddleware = require("../middleware/staffMiddleware");
 const { notifyBooking } = require("../utils/telegram");
+const { STAY_COLUMNS } = require("../utils/stay");
 
 // GET /api/admin/bookings
 router.get("/", staffMiddleware, (req, res) => {
@@ -16,6 +17,8 @@ router.get("/", staffMiddleware, (req, res) => {
             bookings.room_id,
             bookings.check_in,
             bookings.check_out,
+            ${STAY_COLUMNS},
+            bookings.source,
             bookings.guests,
             bookings.special_request,
             bookings.total_amount,
