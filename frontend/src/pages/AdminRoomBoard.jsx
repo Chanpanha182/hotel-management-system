@@ -179,6 +179,8 @@ function AdminRoomBoard() {
       on ? `Put Room ${room.room_number} under maintenance? Guests cannot stay in it.` : null
     );
 
+  const overdueRooms = rooms.filter((room) => room.stay?.overdue);
+
   const counts = useMemo(() => {
     const result = Object.fromEntries(ORDER.map((key) => [key, 0]));
     rooms.forEach((room) => {
@@ -268,6 +270,21 @@ function AdminRoomBoard() {
               />
             ))}
           </section>
+
+          {overdueRooms.length > 0 && (
+            <div className="mb-6 flex items-start gap-2 rounded-xl bg-red-50 p-4 text-sm text-red-800 ring-1 ring-red-100">
+              <AlertCircle size={18} className="mt-0.5 shrink-0" />
+              <p>
+                <strong>
+                  {overdueRooms.length === 1 ? "1 room is" : `${overdueRooms.length} rooms are`} past check-out time:
+                </strong>{" "}
+                {overdueRooms
+                  .map((room) => `Room ${room.room_number} (${room.stay.guest_name})`)
+                  .join(", ")}
+                . Check them out, or ask the guest if they want to stay longer.
+              </p>
+            </div>
+          )}
 
           {notice && (
             <div className="mb-6 flex items-center gap-2 rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800 ring-1 ring-emerald-100">
@@ -368,9 +385,16 @@ function RoomTile({ room, busy, onCheckIn, onCheckOut, onClean, onMaintenance, o
           </p>
         </div>
 
-        <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${style.badge}`}>
-          {style.label}
-        </span>
+        <div className="flex shrink-0 flex-col items-end gap-1">
+          <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${style.badge}`}>
+            {style.label}
+          </span>
+          {stay?.overdue && (
+            <span className="rounded-full bg-red-600 px-2.5 py-1 text-xs font-semibold text-white">
+              Overdue
+            </span>
+          )}
+        </div>
       </div>
 
       {/* Who is here / who is coming */}
@@ -379,13 +403,15 @@ function RoomTile({ room, busy, onCheckIn, onCheckOut, onClean, onMaintenance, o
           <GuestLine
             guest={stay}
             text={
-              stay.stay_type === "short"
-                ? `Short stay · until ${stay.end_time}${stay.check_out > today ? ` (${shortDate(stay.check_out)})` : ""}`
-                : stay.check_out <= today
-                  ? "Checks out today"
-                  : `Until ${shortDate(stay.check_out)}`
+              stay.overdue
+                ? `Overdue — should have left at ${stay.end_time}${stay.check_out < today ? ` on ${shortDate(stay.check_out)}` : ""}`
+                : stay.stay_type === "short"
+                  ? `Short stay · until ${stay.end_time}${stay.check_out > today ? ` (${shortDate(stay.check_out)})` : ""}`
+                  : stay.check_out <= today
+                    ? `Checks out today at ${stay.end_time}`
+                    : `Until ${shortDate(stay.check_out)}`
             }
-            warn={stay.check_out < today}
+            warn={stay.overdue}
           />
         )}
 

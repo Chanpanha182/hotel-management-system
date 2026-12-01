@@ -39,6 +39,7 @@ router.get("/", staffMiddleware, (req, res) => {
             DATE_FORMAT(bookings.check_in, '%Y-%m-%d') AS check_in,
             DATE_FORMAT(bookings.check_out, '%Y-%m-%d') AS check_out,
             ${STAY_COLUMNS},
+            DATE_FORMAT(bookings.end_at, '%Y-%m-%d %H:%i:%s') AS end_at,
             bookings.guests,
             bookings.source,
             users.name AS guest_name,
@@ -70,7 +71,10 @@ router.get("/", staffMiddleware, (req, res) => {
             const data = rooms.map((room) => {
                 const roomBookings = bookings.filter((b) => b.room_id === room.id);
 
-                const stay = roomBookings.find((b) => b.booking_status === "checked_in") || null;
+                const found = roomBookings.find((b) => b.booking_status === "checked_in");
+
+                // Past their check-out time and still not checked out
+                const stay = found ? { ...found, overdue: found.end_at <= now.datetime } : null;
 
                 // Should arrive today (or was due earlier and has not checked in yet)
                 const arrival = stay ? null : roomBookings.find(
@@ -92,7 +96,7 @@ router.get("/", staffMiddleware, (req, res) => {
                 };
             });
 
-            res.json({ success: true, today, data });
+            res.json({ success: true, today, now: now.time, data });
         });
     });
 });

@@ -136,6 +136,8 @@ const en = {
   "stay.package": "{hours} hours · ${price}",
   "stay.loadingTimes": "Loading free times…",
   "stay.noSlots": "No free times on this day. Please try another day.",
+  "stay.noSlotsToday": "No more start times today. Online short stays start between 08:00 and the evening.",
+  "stay.tryTomorrow": "See tomorrow",
   "stay.pickTime": "Please choose a start time.",
   "stay.notOffered": "This room is only available for overnight stays.",
   "stay.summary": "{hours} hours · {start} – {end}",

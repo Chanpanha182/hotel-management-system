@@ -1,0 +1,25 @@
+name: Check-out reminder
+
+# Every day at 12:00 Cambodia time (05:00 UTC) ask the server to send the
+# Telegram list of guests due to check out. GitHub may start it a few
+# minutes late. "Run workflow" on the Actions page sends it right away.
+on:
+  schedule:
+    - cron: "0 5 * * *"
+  workflow_dispatch:
+
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Send the reminder
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          # The free Render server may be asleep, so allow time to wake up
+          curl --fail-with-body --silent --show-error \
+            --retry 3 --retry-delay 30 --retry-all-errors --max-time 120 \
+            -X POST \
+            -H "X-Cron-Secret: $CRON_SECRET" \
+            https://hotel-backend-1mzs.onrender.com/api/cron/checkout-reminder

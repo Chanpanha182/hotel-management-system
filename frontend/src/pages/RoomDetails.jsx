@@ -615,9 +615,28 @@ function RoomDetails() {
                       {slotsLoading ? (
                         <p className="text-sm text-gray-500">{t("stay.loadingTimes")}</p>
                       ) : freeSlots.length === 0 ? (
-                        <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
-                          {t("stay.noSlots")}
-                        </p>
+                        <div className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
+                          {shortDate === cambodiaToday() ? (
+                            <>
+                              <p>{t("stay.noSlotsToday")}</p>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  // Tomorrow, from today's date at the guesthouse
+                                  const next = new Date(`${cambodiaToday()}T00:00:00Z`);
+                                  next.setUTCDate(next.getUTCDate() + 1);
+                                  setShortDate(next.toISOString().slice(0, 10));
+                                  setStartTime("");
+                                }}
+                                className="mt-2 font-semibold text-gold-700 underline"
+                              >
+                                {t("stay.tryTomorrow")}
+                              </button>
+                            </>
+                          ) : (
+                            <p>{t("stay.noSlots")}</p>
+                          )}
+                        </div>
                       ) : (
                         <div className="grid grid-cols-3 gap-2">
                           {chosenPackage.slots.map((slot) => (
