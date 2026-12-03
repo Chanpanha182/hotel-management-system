@@ -5,7 +5,7 @@ const router = express.Router();
 const db = require("../config/db");
 const staffMiddleware = require("../middleware/staffMiddleware");
 const { notifyBooking } = require("../utils/telegram");
-const { STAY_COLUMNS } = require("../utils/stay");
+const { STAY_COLUMNS, nowInCambodia } = require("../utils/stay");
 
 // GET /api/admin/bookings
 router.get("/", staffMiddleware, (req, res) => {
@@ -195,7 +195,11 @@ router.put("/:id/status", staffMiddleware, (req, res) => {
             // Update booking status
             const updateSql = `
                 UPDATE bookings
-                SET booking_status = ?
+                SET
+                    booking_status = ?,
+                    -- Remember when staff really checked the guest in / out
+                    checked_in_at = IF(? = 'checked_in', ?, checked_in_at),
+                    checked_out_at = IF(? = 'checked_out', ?, checked_out_at)
                 WHERE id = ?
             `;
 
@@ -203,6 +207,10 @@ router.put("/:id/status", staffMiddleware, (req, res) => {
                 updateSql,
                 [
                     booking_status,
+                    booking_status,
+                    nowInCambodia().datetime,
+                    booking_status,
+                    nowInCambodia().datetime,
                     id
                 ],
                 (err, result) => {

@@ -181,12 +181,13 @@ router.post("/", staffMiddleware, async (req, res) => {
             `
             INSERT INTO bookings
                 (user_id, room_id, check_in, check_out, start_at, end_at, stay_type,
-                 guests, total_amount, booking_status, source)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'walk_in')
+                 guests, total_amount, booking_status, checked_in_at, source)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'walk_in')
             `,
             [
                 userId, roomId, checkIn, checkOut, range.start, range.end, isShort ? "short" : "night",
-                guests, total, checkInNow ? "checked_in" : "confirmed"
+                guests, total, checkInNow ? "checked_in" : "confirmed",
+                checkInNow ? now.datetime : null
             ]
         );
 

@@ -20,6 +20,7 @@ import ForgotPassword from "./pages/ForgotPassword";
 import ResetPassword from "./pages/ResetPassword";
 import AdminReviews from "./pages/AdminReviews";
 import AdminRoomBoard from "./pages/AdminRoomBoard";
+import AdminHousekeeping from "./pages/AdminHousekeeping";
 
 function App() {
   return (
@@ -65,6 +66,11 @@ function App() {
           <Route path="/admin/room-board" element={<AdminRoomBoard />} />
           <Route path="/admin/bookings" element={<AdminBookings />} />
           <Route path="/admin/payments" element={<AdminPayments />} />
+        </Route>
+
+        {/* Housekeeping checks: housekeeping staff and the owner */}
+        <Route element={<AdminRoute roles={["admin", "housekeeping"]} />}>
+          <Route path="/admin/housekeeping" element={<AdminHousekeeping />} />
         </Route>
 
         {/* Owner pages: admins only */}

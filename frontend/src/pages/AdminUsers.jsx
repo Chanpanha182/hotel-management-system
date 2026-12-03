@@ -26,12 +26,14 @@ const API_URL = import.meta.env.VITE_API_URL + "/api/admin/users";
 const ROLES = [
   { value: "customer", label: "Customer" },
   { value: "receptionist", label: "Receptionist" },
+  { value: "housekeeping", label: "Housekeeping" },
   { value: "admin", label: "Admin" },
 ];
 
 const ROLE_STYLES = {
   admin: "bg-violet-50 text-violet-700 ring-violet-600/20",
   receptionist: "bg-sky-50 text-sky-700 ring-sky-600/20",
+  housekeeping: "bg-amber-50 text-amber-700 ring-amber-600/20",
   customer: "bg-gray-100 text-gray-700 ring-gray-500/20",
 };
 
@@ -408,6 +410,11 @@ function AdminUsers() {
         message: `${user.name} will get full access to the admin panel, including rooms, prices, reports, payments and other users.`,
         confirmLabel: "Make Admin",
       },
+      housekeeping: {
+        title: "Make this user housekeeping staff?",
+        message: `${user.name} will only see the Housekeeping page, where they record each room they check or clean. They cannot see guests, bookings or money.`,
+        confirmLabel: "Make Housekeeping",
+      },
       receptionist: {
         title: "Make this user a receptionist?",
         message: `${user.name} will be able to use the Room Board, book walk-in guests, check guests in and out, and confirm bookings and payments. They cannot change rooms, prices or users, refund payments, or see reports.`,
@@ -493,7 +500,8 @@ function AdminUsers() {
       total: users.length,
       admin: users.filter((u) => u.role === "admin").length,
       receptionist: users.filter((u) => u.role === "receptionist").length,
-      customer: users.filter((u) => u.role !== "admin" && u.role !== "receptionist").length,
+      housekeeping: users.filter((u) => u.role === "housekeeping").length,
+      customer: users.filter((u) => !["admin", "receptionist", "housekeeping"].includes(u.role)).length,
       newThisMonth,
     };
   }, [users]);
@@ -607,7 +615,7 @@ function AdminUsers() {
             />
             <StatCard
               label="Staff"
-              value={stats.admin + stats.receptionist}
+              value={stats.admin + stats.receptionist + stats.housekeeping}
               icon={ShieldCheck}
               tone="bg-violet-50 text-violet-600"
             />
@@ -640,6 +648,7 @@ function AdminUsers() {
                   { value: "all", label: "All" },
                   { value: "customer", label: "Customers" },
                   { value: "receptionist", label: "Receptionists" },
+                  { value: "housekeeping", label: "Housekeeping" },
                   { value: "admin", label: "Admins" },
                 ].map((tab) => {
                   const active = roleFilter === tab.value;

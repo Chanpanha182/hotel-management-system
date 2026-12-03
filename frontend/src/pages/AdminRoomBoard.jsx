@@ -18,8 +18,12 @@ import {
 } from "lucide-react";
 
 import AdminSidebar from "../components/AdminSidebar";
+import { getStoredUser, isAdmin } from "../utils/auth";
 
 const API = import.meta.env.VITE_API_URL + "/api/admin";
+// Paths starting with this go to the housekeeping API instead
+const HK_PREFIX = "housekeeping:";
+const HK_API = import.meta.env.VITE_API_URL + "/api/housekeeping";
 
 // Colour and label for each board status
 const STATUS = {
@@ -83,7 +87,11 @@ function AdminRoomBoard() {
 
   const request = useCallback(
     async (path, options = {}) => {
-      const response = await fetch(`${API}${path}`, {
+      const url = path.startsWith(HK_PREFIX)
+        ? `${HK_API}${path.slice(HK_PREFIX.length)}`
+        : `${API}${path}`;
+
+      const response = await fetch(url, {
         ...options,
         headers: {
           ...(options.body ? { "Content-Type": "application/json" } : {}),
@@ -137,13 +145,13 @@ function AdminRoomBoard() {
   }, [fetchBoard]);
 
   // Run an action for one room, then reload the board
-  const runAction = async (roomId, path, body, confirmText) => {
+  const runAction = async (roomId, path, body, confirmText, method = "PUT") => {
     if (confirmText && !window.confirm(confirmText)) return;
 
     setBusyId(roomId);
 
     try {
-      await request(path, { method: "PUT", body: JSON.stringify(body) });
+      await request(path, { method, body: JSON.stringify(body) });
       await fetchBoard();
     } catch (err) {
       setError(err.message);
@@ -168,8 +176,9 @@ function AdminRoomBoard() {
       `Check out ${room.stay.guest_name} from Room ${room.room_number}?`
     );
 
+  // Owner only: recorded as a housekeeping check, like the housekeeper's own
   const markClean = (room) =>
-    runAction(room.id, `/room-board/${room.id}/housekeeping`, { housekeeping: "clean" });
+    runAction(room.id, `${HK_PREFIX}/rooms/${room.id}/report`, { kind: "cleaned" }, null, "POST");
 
   const setMaintenance = (room, on) =>
     runAction(
@@ -475,9 +484,16 @@ function RoomTile({ room, busy, onCheckIn, onCheckOut, onClean, onMaintenance, o
           )}
 
         {room.housekeeping === "dirty" && !stay && (
-          <ActionButton onClick={onClean} disabled={busy} icon={Sparkles} tone="amber">
-            Mark clean
-          </ActionButton>
+          isAdmin(getStoredUser()) ? (
+            <ActionButton onClick={onClean} disabled={busy} icon={Sparkles} tone="amber">
+              Mark clean
+            </ActionButton>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 px-1 py-2 text-xs font-medium text-amber-800">
+              <Sparkles size={14} />
+              Waiting for housekeeping
+            </span>
+          )
         )}
 
         {room.board_status === "maintenance" ? (

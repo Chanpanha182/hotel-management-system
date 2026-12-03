@@ -51,7 +51,7 @@ function Navbar({ transparent = false }) {
     { to: "/rooms", label: t("nav.rooms") },
     ...(user ? [{ to: "/my-bookings", label: t("nav.myBookings") }] : []),
     ...(isStaff(user)
-      ? [{ to: staffHome(user), label: isAdmin(user) ? t("nav.admin") : t("nav.frontDesk") }]
+      ? [{ to: staffHome(user), label: isAdmin(user) ? t("nav.admin") : user.role === "housekeeping" ? t("nav.housekeeping") : t("nav.frontDesk") }]
       : []),
   ];
 

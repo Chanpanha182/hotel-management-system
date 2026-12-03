@@ -1,6 +1,5 @@
-async function sendTelegramMessage(message) {
+async function sendTelegramMessage(message, chatId = process.env.TELEGRAM_CHAT_ID) {
     const token = process.env.TELEGRAM_BOT_TOKEN;
-    const chatId = process.env.TELEGRAM_CHAT_ID;
 
     if (!token || !chatId) {
         console.warn("⚠️ Telegram is not configured.");
@@ -120,7 +119,18 @@ async function notifyBooking(bookingId, event) {
     }
 }
 
+// Alerts only the owner should see (e.g. a possible unrecorded stay).
+// Set TELEGRAM_OWNER_CHAT_ID to the owner's private chat; without it the
+// alert goes to the normal staff group.
+function sendOwnerAlert(message) {
+    return sendTelegramMessage(
+        message,
+        process.env.TELEGRAM_OWNER_CHAT_ID || process.env.TELEGRAM_CHAT_ID
+    );
+}
+
 module.exports = {
     sendTelegramMessage,
+    sendOwnerAlert,
     notifyBooking
 };

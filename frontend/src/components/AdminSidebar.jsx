@@ -10,6 +10,7 @@ import {
   CreditCard,
   FileBarChart,
   Star,
+  Sparkles,
   Globe,
   LogOut,
   Hotel,
@@ -32,19 +33,30 @@ function AdminSidebar() {
   const currentUser = getStoredUser();
   const admin = isAdmin(currentUser);
 
-  // `staff: true` = receptionists see it too; the rest is admin-only
+  const role = currentUser?.role;
+
+  // `roles` = who else (besides the admin) sees the item
   const allMenuItems = [
     { name: "Dashboard", path: "/admin", icon: LayoutDashboard },
-    { name: "Room Board", path: "/admin/room-board", icon: LayoutGrid, staff: true },
+    { name: "Room Board", path: "/admin/room-board", icon: LayoutGrid, roles: ["receptionist"] },
+    { name: "Housekeeping", path: "/admin/housekeeping", icon: Sparkles, roles: ["housekeeping"] },
     { name: "Rooms", path: "/admin/rooms", icon: BedDouble },
-    { name: "Bookings", path: "/admin/bookings", icon: CalendarCheck, staff: true },
+    { name: "Bookings", path: "/admin/bookings", icon: CalendarCheck, roles: ["receptionist"] },
     { name: "Users", path: "/admin/users", icon: Users },
-    { name: "Payments", path: "/admin/payments", icon: CreditCard, staff: true },
+    { name: "Payments", path: "/admin/payments", icon: CreditCard, roles: ["receptionist"] },
     { name: "Reviews", path: "/admin/reviews", icon: Star },
     { name: "Reports", path: "/admin/reports", icon: FileBarChart },
   ];
 
-  const menuItems = admin ? allMenuItems : allMenuItems.filter((item) => item.staff);
+  const menuItems = admin
+    ? allMenuItems
+    : allMenuItems.filter((item) => item.roles?.includes(role));
+
+  const TITLES = {
+    receptionist: ["Heng LyLy Front Desk", "Receptionist"],
+    housekeeping: ["Heng LyLy Housekeeping", "Housekeeping"],
+  };
+  const [staffTitle, staffLabel] = TITLES[role] || TITLES.receptionist;
 
   const closeSidebar = () => {
     setIsOpen(false);
@@ -107,11 +119,11 @@ function AdminSidebar() {
 
               <div>
                 <h1 className="font-bold text-lg">
-                  {admin ? "Heng LyLy Admin" : "Heng LyLy Front Desk"}
+                  {admin ? "Heng LyLy Admin" : staffTitle}
                 </h1>
 
                 <p className="text-xs text-gray-400">
-                  {admin ? "Management System" : `Receptionist · ${currentUser?.name || ""}`}
+                  {admin ? "Management System" : `${staffLabel} · ${currentUser?.name || ""}`}
                 </p>
               </div>
             </div>

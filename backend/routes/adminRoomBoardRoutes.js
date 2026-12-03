@@ -4,6 +4,7 @@ const router = express.Router();
 
 const db = require("../config/db");
 const staffMiddleware = require("../middleware/staffMiddleware");
+const adminMiddleware = require("../middleware/adminMiddleware");
 const { STAY_COLUMNS, parsePackages, nowInCambodia } = require("../utils/stay");
 
 // Work out what colour a room shows on the board.
@@ -103,7 +104,7 @@ router.get("/", staffMiddleware, (req, res) => {
 
 
 // PUT /api/admin/room-board/:id/housekeeping  { housekeeping: "clean" | "dirty" }
-router.put("/:id/housekeeping", staffMiddleware, (req, res) => {
+router.put("/:id/housekeeping", adminMiddleware, (req, res) => {
 
     const { housekeeping } = req.body;
 

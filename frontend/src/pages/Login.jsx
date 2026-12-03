@@ -54,8 +54,8 @@ function Login() {
         JSON.stringify(data.user)
       );
 
-      // Receptionists start at the Room Board; everyone else goes home
-      navigate(data.user?.role === "receptionist" ? staffHome(data.user) : "/");
+      // Front desk and housekeeping start at their own page; everyone else goes home
+      navigate(["receptionist", "housekeeping"].includes(data.user?.role) ? staffHome(data.user) : "/");
 
     } catch (error) {
       setError(error.message);

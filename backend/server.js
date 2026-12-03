@@ -22,6 +22,7 @@ const adminReviewRoutes = require("./routes/adminReviewRoutes");
 const adminRoomBoardRoutes = require("./routes/adminRoomBoardRoutes");
 const adminWalkInRoutes = require("./routes/adminWalkInRoutes");
 const cronRoutes = require("./routes/cronRoutes");
+const housekeepingRoutes = require("./routes/housekeepingRoutes");
 
 const app = express();
 
@@ -78,6 +79,7 @@ app.use("/api/admin/reviews", adminReviewRoutes);
 app.use("/api/admin/room-board", adminRoomBoardRoutes);
 app.use("/api/admin/walk-in", adminWalkInRoutes);
 app.use("/api/cron", cronRoutes);
+app.use("/api/housekeeping", housekeepingRoutes);
 
 app.get("/", (req, res) => {
     res.json({
