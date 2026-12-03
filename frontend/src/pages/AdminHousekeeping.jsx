@@ -266,7 +266,8 @@ function AdminHousekeeping() {
                         {t("hk.btnCleaned")}
                       </button>
 
-                      {!room.guest_in_room && (
+                      {/* "Not used" only makes sense for a clean, empty room */}
+                      {!room.guest_in_room && room.housekeeping !== "dirty" && (
                         <button
                           type="button"
                           onClick={() => report(room, "unused")}

@@ -94,7 +94,7 @@ router.post("/rooms/:id/report", canReport, async (req, res) => {
         await conn.beginTransaction();
 
         const [rooms] = await conn.query(
-            "SELECT id, room_number FROM rooms WHERE id = ? FOR UPDATE",
+            "SELECT id, room_number, housekeeping FROM rooms WHERE id = ? FOR UPDATE",
             [req.params.id]
         );
         const room = rooms[0];
@@ -131,6 +131,15 @@ router.post("/rooms/:id/report", canReport, async (req, res) => {
             [room.id, now.datetime, since]
         );
         const stay = stays[0] || null;
+
+        // A guest has left this room: it was used and must be cleaned
+        if (kind === "unused" && room.housekeeping === "dirty") {
+            await conn.rollback();
+            return res.status(400).json({
+                success: false,
+                message: "This room needs cleaning after the last guest. Clean it, then tap \"Cleaned\"."
+            });
+        }
 
         if (kind === "unused" && stay?.booking_status === "checked_in") {
             await conn.rollback();
