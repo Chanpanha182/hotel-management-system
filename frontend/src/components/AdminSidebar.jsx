@@ -11,6 +11,7 @@ import {
   FileBarChart,
   Star,
   Sparkles,
+  Wallet,
   Globe,
   LogOut,
   Hotel,
@@ -46,6 +47,7 @@ function AdminSidebar() {
     { name: "Payments", path: "/admin/payments", icon: CreditCard, roles: ["receptionist"] },
     { name: "Reviews", path: "/admin/reviews", icon: Star },
     { name: "Reports", path: "/admin/reports", icon: FileBarChart },
+    { name: "Profit & Expenses", path: "/admin/expenses", icon: Wallet },
   ];
 
   const menuItems = admin

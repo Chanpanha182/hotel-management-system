@@ -21,6 +21,7 @@ import ResetPassword from "./pages/ResetPassword";
 import AdminReviews from "./pages/AdminReviews";
 import AdminRoomBoard from "./pages/AdminRoomBoard";
 import AdminHousekeeping from "./pages/AdminHousekeeping";
+import AdminExpenses from "./pages/AdminExpenses";
 
 function App() {
   return (
@@ -79,6 +80,7 @@ function App() {
           <Route path="/admin/rooms" element={<AdminRooms />} />
           <Route path="/admin/users" element={<AdminUsers />} />
           <Route path="/admin/reports" element={<AdminReports />} />
+          <Route path="/admin/expenses" element={<AdminExpenses />} />
           <Route path="/admin/reviews" element={<AdminReviews />} />
         </Route>
 
